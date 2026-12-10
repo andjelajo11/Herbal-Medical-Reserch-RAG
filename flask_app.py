@@ -1,4 +1,4 @@
-flask_app.py
+
 
 from flask import Flask, request, jsonify
 import threading
@@ -20,7 +20,20 @@ def readiness_check():
 def readiness_check_2():
     return jsonify({'status': 'Ready'}), 200
 
-@app.route('/vectors', methods=['POST']) 
+@app.route('/vectors', methods=['POST'])
+@app.route('/vectors/', methods=['POST'])
+def vectors():
+    try:
+        payload = request.get_json(force=True)
+        text = payload["text"] if isinstance(payload, dict) else payload
+        vector = generate_embedding(text)
+        return jsonify({"text": text, "vector": vector, "dim": len(vector)})
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+logging.getLogger('werkzeug').setLevel(logging.ERROR)
+
+""" @app.route('/vectors', methods=['POST']) 
 def vectorize():
     try:
         try:
@@ -43,7 +56,7 @@ def vectorize():
 
     except Exception as e:
         return jsonify({'error': str(e)}), 500
-    
+"""    
 app.logger.disabled = True
 # Get the Flask app's logger
 log = logging.getLogger('werkzeug')
@@ -55,4 +68,3 @@ def run_app():
 flask_thread = threading.Thread(target=run_app)
 flask_thread.start()
 
-Приказује се utils.py.
