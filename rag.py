@@ -76,7 +76,7 @@ vectorizer_config = [Configure.NamedVectors.text2vec_transformers(
             )]
 
 # Delete the collection in case it exists
-if client.collections.exists("example_collection"):
+""" if client.collections.exists("example_collection"):
     client.collections.delete("example_collection")
 
 if not client.collections.exists('example_collection'): # Creates only if the collection does not exist
@@ -95,7 +95,33 @@ else:
     collection = client.collections.get("example_collection")
 
 print("Collection:" , collection)
-
+"""
+# Reuse the existing collection if it's already there (e.g. downloaded from
+# Hugging Face into ./.collections), so we don't re-embed all documents on every run.
+# Otherwise, create the collection and fill it from the NFCorpus dataset.
+if client.collections.exists("example_collection"):
+    collection = client.collections.get("example_collection")
+    print("Collection already exists, skipping upload:", len(collection), "objects")
+else:
+    # Define the collection schema: each document has doc_id, title and text,
+    # which are vectorized by the local Flask transformer API (see vectorizer_config)
+    # and can be reranked with the transformer reranker.
+    collection = client.collections.create(
+        name="example_collection",
+        vectorizer_config=vectorizer_config,
+        reranker_config=Configure.Reranker.transformers(),
+        properties=[
+            Property(name="doc_id", vectorize_property_name=True, data_type=DataType.TEXT),
+            Property(name="title", vectorize_property_name=True, data_type=DataType.TEXT),
+            Property(name="text", vectorize_property_name=True, data_type=DataType.TEXT),
+        ],
+    )
+    # Upload all documents in batches of 50. Weaviate calls the Flask API to embed each one.
+    # A deterministic UUID based on doc_id prevents duplicates if the upload is re-run.
+    with collection.batch.fixed_size(batch_size=50, concurrent_requests=1) as batch:
+        for document in tqdm(corpus):
+            batch.add_object(properties=document, uuid=generate_uuid5(document["doc_id"]))
+    print("Uploaded:", len(collection))
 
 # Set up an optimized batch process with larger batch size and concurrency for faster execution
 with collection.batch.fixed_size(batch_size=50, concurrent_requests=1) as batch:
