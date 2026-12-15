@@ -48,12 +48,12 @@ wait_for("http://127.0.0.1:5000/.well-known/ready")
 corpus = load_dataset("BeIR/nfcorpus", "corpus", split="corpus")   # 3,633 docs: _id, title, text
 queries = load_dataset("BeIR/nfcorpus", "queries", split="queries") # 323 queries
 
-pprint(corpus[:5])
+#pprint(corpus[:5])
 
 # Rename the '_id' column to 'doc_id' as required by Weaviate
 corpus = corpus.rename_column('_id', 'doc_id')
 # Display the new structure
-print(corpus[0])
+#print(corpus[0])
 
 #with suppress_subprocess_output():
 client = weaviate.connect_to_embedded(
@@ -123,8 +123,22 @@ else:
             batch.add_object(properties=document, uuid=generate_uuid5(document["doc_id"]))
     print("Uploaded:", len(collection))
 
+""" loop for removing duplicates in collection
+seen = set()
+extra = []
+for obj in collection.iterator():
+    doc_id = obj.properties["doc_id"]
+    if doc_id in seen:
+        extra.append(obj.uuid)
+    else:
+        seen.add(doc_id)
+
+for uuid in extra:
+    collection.data.delete_by_id(uuid)
+
+print("Removed:", len(extra), "Left:", len(collection))"""
 # Set up an optimized batch process with larger batch size and concurrency for faster execution
-with collection.batch.fixed_size(batch_size=50, concurrent_requests=1) as batch:
+"""with collection.batch.fixed_size(batch_size=50, concurrent_requests=1) as batch:
     # Iterate over the dataset
     for document in tqdm(corpus):
             # Generate a UUID based on the text for unique identification
@@ -139,4 +153,4 @@ with collection.batch.fixed_size(batch_size=50, concurrent_requests=1) as batch:
 print(len(collection))
 
 
-client.close()
+client.close()"""
